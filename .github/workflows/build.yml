@@ -1,0 +1,31 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+      - name: Restore
+        run: dotnet restore NuageREPO.sln
+      - name: Build
+        run: dotnet build NuageREPO.sln -c Release --no-restore
+      - name: Test
+        run: dotnet test NuageREPO.sln -c Release --no-build
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package.ps1 -Mod All -SkipMissingAssets
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: thunderstore-packages
+          path: dist/*.zip
+          if-no-files-found: warn

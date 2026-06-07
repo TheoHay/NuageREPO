@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>NuageReport.Plugin</AssemblyName>
+    <RootNamespace>NuageReport.Plugin</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Authors>TheoHay;GangDesNuages</Authors>
+    <Company>TheoHay, GangDesNuages</Company>
+
+    <!-- Consumed by Linkoid.Repo.Plugin.Build. -->
+    <PluginName>NuageReport</PluginName>
+    <PluginOutputSubdirectory>NuageReport</PluginOutputSubdirectory>
+    <StartGameOnRun>true</StartGameOnRun>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NuageReport.Core\NuageReport.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Patches\README.md" />
+    <None Remove="packages.lock.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Linkoid.Repo.Plugin.Build" Version="0.2.2" PrivateAssets="all" />
+    <PackageReference Include="R.E.P.O.GameLibs.Steam" Version="0.4.4-ngd.0" PrivateAssets="all" Publicize="true" />
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

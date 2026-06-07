@@ -1,0 +1,13 @@
+# NuageREPO Licensing
+
+NuageREPO is a monorepo containing multiple R.E.P.O. mods with different
+licensing terms.
+
+- NuageReport is licensed under the MIT License. See
+  `mods/NuageReport/LICENSE`.
+- NuageRoles is licensed under the NuageRoles custom license. See
+  `mods/NuageRoles/LICENSE`.
+
+Unless a file says otherwise, files under each mod directory follow that mod's
+license. Shared repository build scripts and metadata are provided for use with
+the mods in this repository.

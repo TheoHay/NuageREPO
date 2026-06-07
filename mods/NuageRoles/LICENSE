@@ -1,0 +1,63 @@
+This project is a community-maintained continuation of REPO-Classic-CE /
+REPORoles Classic.
+
+It contains work from:
+
+* KingRobin72 / BobisMods — original REPORoles code and concept.
+* R3Labs / Jettcodey and contributors — REPO-Classic-CE / REPORoles Classic changes.
+* Théo Hay — current maintenance, bug fixes, rewrites, and new code.
+* Navrim — remade replacement assets.
+
+Copyright remains with the original authors of each contribution.
+
+This project is not a clean-room rewrite. It contains inherited code from the
+original project and from REPO-Classic-CE. This license does not attempt to
+relicense inherited code under MIT, GPL, Apache, Creative Commons, or any other
+standard license.
+
+## Inherited Code
+
+Inherited code remains under the original permissions, restrictions, and notices
+provided by its original authors.
+
+Use, modification, and redistribution of inherited code are subject to those
+original terms.
+
+## New Code
+
+New code, rewrites, fixes, and additions written by Théo Hay are licensed under
+the MIT License, unless a file says otherwise.
+
+This applies only to code owned by Théo Hay. It does not relicense inherited
+code from the original project or from REPO-Classic-CE.
+
+## Replacement Assets
+
+The replacement assets made by Navrim are licensed under Creative Commons
+Attribution 4.0 International (CC BY 4.0), unless a file says otherwise.
+
+You may use, copy, modify, redistribute, remix, and include those assets in other
+projects, including commercial projects, as long as attribution is given.
+
+This applies only to the replacement assets made by Navrim. It does not apply to
+inherited code, third-party assets, R.E.P.O. game assets, trademarks, logos, or
+other material owned by other people.
+
+## Redistribution
+
+You may use, modify, fork, and redistribute this project, provided that you keep
+this license and do not misrepresent the origin of the project or its
+contributors.
+
+Modified versions should be marked as unofficial or modified where reasonable.
+
+Do not use this project for malicious purposes, including malware, credential
+theft, hidden tracking, crash tools, or other intentionally harmful behavior.
+
+## No Warranty
+
+This project is provided as-is, without warranty.
+
+The authors, contributors, asset creators, and maintainers are not responsible
+for bugs, crashes, compatibility issues, data loss, bans, or other problems
+caused by using or modifying this project.

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>NuageReport.Core</AssemblyName>
+    <RootNamespace>NuageReport.Core</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Authors>TheoHay;GangDesNuages</Authors>
+    <Company>TheoHay, GangDesNuages</Company>
+  </PropertyGroup>
+</Project>

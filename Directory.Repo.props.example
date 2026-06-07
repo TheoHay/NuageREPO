@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <!-- Local Steam game directory. Example: C:\Program Files (x86)\Steam\steamapps\common\REPO\ -->
+    <GameDirectory>C:\Path\To\Steam\steamapps\common\REPO\</GameDirectory>
+
+    <!-- Gale example. Change this if you use r2modman/Thunderstore Mod Manager/manual BepInEx. -->
+    <GaleProfileName>Default</GaleProfileName>
+    <BepInExDirectory>$(AppData)\com.kesomannen.gale\repo\profiles\$(GaleProfileName)\BepInEx</BepInExDirectory>
+
+    <!-- Allows dotnet run / IDE run to launch modded R.E.P.O. through the configured BepInEx profile. -->
+    <StartArguments>--doorstop-enable true --doorstop-target &quot;$(BepInExDirectory)\core\BepInEx.Preloader.dll&quot; --gale-profile &quot;$(GaleProfileName)&quot;</StartArguments>
+  </PropertyGroup>
+</Project>

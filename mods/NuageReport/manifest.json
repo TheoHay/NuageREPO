@@ -1,0 +1,9 @@
+{
+  "name": "NuageReport",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/TheoHay/NuageREPO",
+  "description": "Host-authoritative R.E.P.O. run recap and salvage report mod with client report sync.",
+  "dependencies": [
+    "BepInEx-BepInExPack-5.4.2305"
+  ]
+}

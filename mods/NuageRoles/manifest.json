@@ -1,0 +1,12 @@
+{
+  "name": "NuageRoles",
+  "version_number": "4.0.0",
+  "website_url": "https://github.com/TheoHay/NuageREPO",
+  "description": "Maintained R.E.P.O. role mod with recreated redistributable asset bundle sources.",
+  "dependencies": [
+    "BepInEx-BepInExPack-5.4.2305",
+    "Zehs-REPOLib-4.2.0",
+    "nickklmao-MenuLib-2.5.4",
+    "nickklmao-REPOConfig-1.2.6"
+  ]
+}

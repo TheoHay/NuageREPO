@@ -1,0 +1,40 @@
+# Build output
+bin/
+obj/
+dist/
+artifacts/
+plugins/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local R.E.P.O. machine paths
+Directory.Repo.props
+Directory.Repo.targets
+
+# IDE
+.vs/
+.vscode/.ropeproject/
+.idea/
+*.DotSettings.user
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs / exports generated while testing
+runs/
+*.log
+BepInEx/
+
+# Unity editor generated folders for asset bundle work
+mods/**/assets/unity/**/Library/
+mods/**/assets/unity/**/Temp/
+mods/**/assets/unity/**/Logs/
+mods/**/assets/unity/**/Obj/
+mods/**/assets/unity/**/Build/
+mods/**/assets/unity/**/Builds/
+mods/**/assets/unity/**/AssetBundles/Build/
+mods/**/assets/unity/**/AssetBundles/Dist/
+mods/**/assets/unity/**/UserSettings/
