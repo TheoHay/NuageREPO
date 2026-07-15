@@ -9,84 +9,94 @@ namespace NuageRoles.Roles
     [HarmonyPatch(typeof(EnemyHealth))]
     internal static class EnemyHealthPatch
     {
-        private static readonly Dictionary<int, float> processed = new Dictionary<int, float>();
-        private const float processedExpiry = 3f;
+        private const float ProcessedDeathExpirySeconds = 10f;
+        private static readonly Dictionary<int, float> ProcessedDeaths = new Dictionary<int, float>();
+        private static readonly List<int> ExpiredDeathIds = new List<int>();
 
-        // Multiplayer lethal damage detection
-        [HarmonyPrefix]
-        [HarmonyPatch("Hurt")]
-        public static void Hurt_Prefix(EnemyHealth __instance, int _damage, Vector3 _hurtDirection)
-        {
-            if (!SemiFunc.IsMultiplayer()) return;
-
-            // cleanup expired entries
-            if (processed.Count > 0)
-            {
-                float now = Time.time;
-                var keys = new List<int>(processed.Keys);
-                foreach (var k in keys)
-                {
-                    if (now - processed[k] > processedExpiry)
-                        processed.Remove(k);
-                }
-            }
-
-            if (__instance == null) return;
-            if (__instance.dead) return;
-
-            int current = __instance.healthCurrent;
-            int result = current - _damage;
-            if (result > 0) return; // not lethal
-
-            var pv = __instance.GetComponent<PhotonView>();
-            int pvId = pv != null ? pv.ViewID : 0;
-            if (pvId != 0 && processed.ContainsKey(pvId)) return;
-            if (pvId != 0) processed[pvId] = Time.time;
-
-            string killerSteam = PlayerController.instance != null ? PlayerController.instance.playerSteamID : string.Empty;
-
-            if (PhotonNetwork.IsMasterClient)
-            {
-                var reapers = ReaperEventListener.GetMasterReapers();
-#if DEBUG
-                NuageRolesPlugin.Logger.LogInfo((object)$"[EnHlPch] Master detected lethal hit by {killerSteam} pv={pvId}");
-#endif
-                if (reapers != null && reapers.Length > 0)
-                    ReaperEvents.RaiseApplyBuffs(killerSteam, reapers);
-            }
-            else
-            {
-#if DEBUG
-                NuageRolesPlugin.Logger.LogInfo((object)$"[EnHlPch] Client detected lethal hit by {killerSteam} pv={pvId}, requesting master");
-#endif
-                ReaperEvents.RaiseRequestApplyBuffs(killerSteam);
-            }
-        }
-
-        // Singleplayer enemy death detection
         [HarmonyPostfix]
         [HarmonyPatch("DeathImpulseRPC")]
         public static void DeathImpulseRPC_Postfix(EnemyHealth __instance)
         {
-            if (SemiFunc.IsMultiplayer()) return;
-
-            if (__instance == null || !__instance.dead) return;
-
-            string killerSteam = PlayerController.instance != null ? PlayerController.instance.playerSteamID : string.Empty;
-            NuageRolesPlugin.Logger.LogInfo((object)$"[EnHlPch] Singleplayer enemy death detected by {killerSteam}");
-
-            foreach (var avatar in SemiFunc.PlayerGetAll())
+            if (__instance == null || !__instance.dead)
             {
-                if (avatar == null) continue;
-                var rm = avatar.GetComponent<ReaperManager>();
-                if (rm != null && rm.isReaper)
+                return;
+            }
+
+            bool multiplayer = SemiFunc.IsMultiplayer();
+            if (multiplayer && !PhotonNetwork.IsMasterClient)
+            {
+                return;
+            }
+
+            if (!TryMarkDeath(__instance))
+            {
+                return;
+            }
+
+            if (multiplayer)
+            {
+                string[] reapers = ReaperEventListener.GetMasterReapers();
+                if (reapers.Length > 0)
                 {
-                    rm.ApplyReaperStats(avatar);
-                    rm.kills = 0;
-                    rm.enemyDeathTimer = Mathf.Max(0, NuageRolesPlugin.Settings.ReaperBuffCooldownFrames.Value);
-                    NuageRolesPlugin.Logger.LogInfo((object)$"[EnHlPch] Applied singleplayer buff to {avatar.steamID}");
+                    ReaperEvents.RaiseApplyBuffs(string.Empty, reapers);
+                }
+
+                return;
+            }
+
+            foreach (PlayerAvatar avatar in SemiFunc.PlayerGetAll())
+            {
+                if (avatar == null)
+                {
+                    continue;
+                }
+
+                ReaperManager reaper = avatar.GetComponent<ReaperManager>();
+                if (reaper == null || !reaper.isReaper)
+                {
+                    continue;
+                }
+
+                reaper.TryApplyBuff(
+                    avatar,
+                    NuageRolesPlugin.Settings.ReaperMaxHealthBonusPerKill.Value,
+                    NuageRolesPlugin.Settings.ReaperHealAmountPerKill.Value,
+                    NuageRolesPlugin.Settings.ReaperBuffCooldownFrames.Value);
+            }
+        }
+
+        private static bool TryMarkDeath(EnemyHealth enemyHealth)
+        {
+            float now = Time.realtimeSinceStartup;
+            if (ProcessedDeaths.Count > 0)
+            {
+                ExpiredDeathIds.Clear();
+                foreach (KeyValuePair<int, float> death in ProcessedDeaths)
+                {
+                    if (now - death.Value > ProcessedDeathExpirySeconds)
+                    {
+                        ExpiredDeathIds.Add(death.Key);
+                    }
+                }
+
+                foreach (int key in ExpiredDeathIds)
+                {
+                    ProcessedDeaths.Remove(key);
                 }
             }
+
+            PhotonView photonView = enemyHealth.GetComponent<PhotonView>() ??
+                enemyHealth.GetComponentInParent<PhotonView>();
+            int runtimeId = photonView != null && photonView.ViewID != 0
+                ? photonView.ViewID
+                : enemyHealth.GetInstanceID();
+            if (ProcessedDeaths.ContainsKey(runtimeId))
+            {
+                return false;
+            }
+
+            ProcessedDeaths[runtimeId] = now;
+            return true;
         }
     }
 }

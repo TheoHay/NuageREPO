@@ -31,8 +31,12 @@ internal sealed class ReportSyncService
         new Dictionary<string, SentSnapshotState>(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _sentRequests =
         new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+    private readonly HashSet<string> _warnedRejectedSenders = new HashSet<string>(StringComparer.Ordinal);
     private string? _lastPublishedFinalHash;
     private string? _lastPublishedLiveHash;
+    private Room? _activeRoom;
+    private ReportSnapshot? _latestFinalReport;
+    private ReportSnapshot? _latestLiveReport;
     private LoadBalancingClient? _subscribedClient;
     private bool _isSubscribed;
 
@@ -40,14 +44,50 @@ internal sealed class ReportSyncService
 
     public event Action<ReportSnapshot>? LiveReportReceived;
 
-    public ReportSnapshot? LatestFinalReport { get; private set; }
+    public event Action? RoomStateReset;
 
-    public ReportSnapshot? LatestLiveReport { get; private set; }
+    public ReportSnapshot? LatestFinalReport
+    {
+        get => _latestFinalReport;
+    }
 
-    public bool IsRoomReady => CanUseNetwork();
+    public ReportSnapshot? LatestLiveReport
+    {
+        get => _latestLiveReport;
+    }
+
+    public bool IsRoomReady
+    {
+        get
+        {
+            RefreshRoomState();
+            return CanUseNetwork();
+        }
+    }
+
+    public void RefreshRoomState()
+    {
+        Room? currentRoom = PhotonNetwork.InRoom ? PhotonNetwork.CurrentRoom : null;
+        if (ReferenceEquals(_activeRoom, currentRoom))
+        {
+            return;
+        }
+
+        _activeRoom = currentRoom;
+        _latestFinalReport = null;
+        _latestLiveReport = null;
+        _lastPublishedFinalHash = null;
+        _lastPublishedLiveHash = null;
+        _receivedSnapshots.Clear();
+        _requestedSnapshotResponses.Clear();
+        _sentRequests.Clear();
+        _warnedRejectedSenders.Clear();
+        RoomStateReset?.Invoke();
+    }
 
     public void EnsureSubscribed()
     {
+        RefreshRoomState();
         if (!CanUseNetwork())
         {
             Dispose();
@@ -99,7 +139,8 @@ internal sealed class ReportSyncService
             throw new ArgumentNullException(nameof(snapshot));
         }
 
-        LatestFinalReport = snapshot;
+        RefreshRoomState();
+        _latestFinalReport = snapshot;
         if (!CanShare() || !HostAuthority.IsAuthoritativeHost() || !CanUseNetwork())
         {
             return;
@@ -121,7 +162,8 @@ internal sealed class ReportSyncService
             throw new ArgumentNullException(nameof(snapshot));
         }
 
-        LatestLiveReport = snapshot;
+        RefreshRoomState();
+        _latestLiveReport = snapshot;
         if (!CanShare() ||
             !PluginConfig.Instance.ShouldShareLiveReport() ||
             !HostAuthority.IsAuthoritativeHost() ||
@@ -146,6 +188,7 @@ internal sealed class ReportSyncService
 
     public void RequestLatestReport(bool includeFinalReport, bool includeLiveReport)
     {
+        RefreshRoomState();
         if (!CanShare() || !CanUseNetwork())
         {
             return;
@@ -178,6 +221,7 @@ internal sealed class ReportSyncService
 
     private void HandlePhotonEvent(EventData eventData)
     {
+        RefreshRoomState();
         if (eventData.Code != SyncEventCode || eventData.CustomData is not PhotonHashtable table)
         {
             return;
@@ -193,9 +237,21 @@ internal sealed class ReportSyncService
         switch (messageType)
         {
             case MessageFinal:
+                if (!IsMasterSender(eventData.Sender))
+                {
+                    WarnRejectedSender(MessageFinal, eventData.Sender);
+                    return;
+                }
+
                 HandleFinalReportSync(table);
                 break;
             case MessageLive:
+                if (!IsMasterSender(eventData.Sender))
+                {
+                    WarnRejectedSender(MessageLive, eventData.Sender);
+                    return;
+                }
+
                 HandleLiveReportSync(table);
                 break;
             case MessageRequest:
@@ -222,7 +278,7 @@ internal sealed class ReportSyncService
                 return;
             }
 
-            LatestFinalReport = snapshot;
+            _latestFinalReport = snapshot;
             FinalReportReceived?.Invoke(snapshot);
         });
     }
@@ -243,7 +299,7 @@ internal sealed class ReportSyncService
                 return;
             }
 
-            LatestLiveReport = snapshot;
+            _latestLiveReport = snapshot;
             if (PluginConfig.Instance.IsLiveReportEnabled())
             {
                 LiveReportReceived?.Invoke(snapshot);
@@ -453,6 +509,22 @@ internal sealed class ReportSyncService
     private static string? ReadString(PhotonHashtable table, string key)
     {
         return table.TryGetValue(key, out object? value) ? value as string : null;
+    }
+
+    private static bool IsMasterSender(int actorNumber)
+    {
+        return actorNumber > 0 &&
+            PhotonNetwork.MasterClient != null &&
+            actorNumber == PhotonNetwork.MasterClient.ActorNumber;
+    }
+
+    private void WarnRejectedSender(string messageType, int actorNumber)
+    {
+        if (_warnedRejectedSenders.Add(messageType + ":" + actorNumber))
+        {
+            NuageReportPlugin.Log.LogWarning(
+                $"Rejected NuageReport {messageType} report from non-host actor {actorNumber}. Further matching warnings are suppressed for this room.");
+        }
     }
 
     private readonly struct ReceivedSnapshotState

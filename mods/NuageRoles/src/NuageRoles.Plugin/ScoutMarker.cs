@@ -17,6 +17,11 @@ namespace NuageRoles
 
         public static int reductionUpgrades;
 
+        private GUIStyle? statusStyle;
+        private GUIStyle? enemyStyle;
+        private readonly GUIContent statusContent = new GUIContent();
+        private readonly GUIContent enemyContent = new GUIContent();
+
         private static int SecondsToFixedTicks(float seconds)
         {
             return Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(0f, seconds) / Time.fixedDeltaTime));
@@ -47,34 +52,40 @@ namespace NuageRoles
             onCooldown = true;
         }
 
+        private void EnsureCachedStyles()
+        {
+            if (statusStyle == null)
+            {
+                statusStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontSize = 22
+                };
+                enemyStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontSize = 22
+                };
+                enemyStyle.normal.textColor = Color.red;
+            }
+
+            if (guiManager.customFont != null)
+            {
+                statusStyle!.font = guiManager.customFont;
+                enemyStyle!.font = guiManager.customFont;
+            }
+        }
+
         private void OnGUI()
         {
             if (!SemiFunc.RunIsLevel() || SemiFunc.RunIsShop() || PlayerAvatar.instance.playerHealth.health <= 0)
             {
                 return;
             }
-            GUIStyle val = new GUIStyle(GUI.skin.label)
-            {
-                alignment = (TextAnchor)4,
-                fontSize = 22
-            };
-            val.normal.textColor = new Color(0.902f, 0.733f, 0.11f);
-            if ((Object)(object)guiManager.customFont! != null)
-            {
-                val.font = guiManager.customFont;
-            }
+            EnsureCachedStyles();
+            statusStyle!.normal.textColor = new Color(0.902f, 0.733f, 0.11f);
             if (EnemyDirector.instance.enemiesSpawned != null && ClassManager.isScout && isActive)
             {
-                GUIStyle val2 = new GUIStyle(GUI.skin.label)
-                {
-                    alignment = (TextAnchor)4,
-                    fontSize = 22
-                };
-                val2.normal.textColor = Color.red;
-                if ((Object)(object)guiManager.customFont! != null)
-                {
-                    val2.font = guiManager.customFont;
-                }
                 foreach (EnemyParent item in EnemyDirector.instance.enemiesSpawned)
                 {
                     if ((Object)(object)item == null || !item.EnableObject.activeInHierarchy)
@@ -90,10 +101,11 @@ namespace NuageRoles
                         {
                             string enemyName = item.enemyName;
                             string text = $"{enemyName} [{val4.z:F0}m]";
-                            Vector2 val5 = val2.CalcSize(new GUIContent(text));
+                            enemyContent.text = text;
+                            Vector2 val5 = enemyStyle!.CalcSize(enemyContent);
                             float num = val4.x * (float)Screen.width - val5.x / 2f;
                             float num2 = (float)Screen.height - val4.y * (float)Screen.height - val5.y / 2f;
-                            GUI.Label(new Rect(num, num2, val5.x, val5.y), text, val2);
+                            GUI.Label(new Rect(num, num2, val5.x, val5.y), enemyContent, enemyStyle);
                         }
                     }
                 }
@@ -102,8 +114,8 @@ namespace NuageRoles
                     int num3 = Screen.width / 2 - 100;
                     int num4 = Screen.height - 125;
                     string text2 = Mathf.CeilToInt(activeTicker * Time.fixedDeltaTime).ToString();
-                    string text3 = "Ability runs out in: " + text2 + "s";
-                    GUI.Label(new Rect((float)num3, (float)num4, 200f, 50f), text3, val);
+                    statusContent.text = "Ability runs out in: " + text2 + "s";
+                    GUI.Label(new Rect((float)num3, (float)num4, 200f, 50f), statusContent, statusStyle);
                 }
             }
             if (!isActive && ClassManager.isScout && onCooldown)
@@ -111,17 +123,17 @@ namespace NuageRoles
                 int num5 = Screen.width / 2 - 100;
                 int num6 = Screen.height - 125;
                 string text4 = Mathf.CeilToInt(cooldownTicker * Time.fixedDeltaTime).ToString();
-                val.normal.textColor = new Color(0.851f, 0.667f, 0.098f);
-                string text5 = "Ability is ready in: " + text4 + "s";
-                GUI.Label(new Rect((float)num5, (float)num6, 200f, 60f), text5, val);
+                statusStyle.normal.textColor = new Color(0.851f, 0.667f, 0.098f);
+                statusContent.text = "Ability is ready in: " + text4 + "s";
+                GUI.Label(new Rect((float)num5, (float)num6, 200f, 60f), statusContent, statusStyle);
             }
             else if (!isActive && ClassManager.isScout && cooldownTicker <= 0)
             {
                 int num7 = Screen.width / 2 - 100;
                 int num8 = Screen.height - 125;
-                val.normal.textColor = Color.green;
-                string text7 = "Ability is ready!\nPress [" + ((object)NuageRolesPlugin.Settings.ScoutKey.Value/*cast due to .constrained prefix*/).ToString() + "] to activate";
-                GUI.Label(new Rect((float)num7, (float)num8, 200f, 60f), text7, val);
+                statusStyle.normal.textColor = Color.green;
+                statusContent.text = "Ability is ready!\nPress [" + ((object)NuageRolesPlugin.Settings.ScoutKey.Value/*cast due to .constrained prefix*/).ToString() + "] to activate";
+                GUI.Label(new Rect((float)num7, (float)num8, 200f, 60f), statusContent, statusStyle);
             }
         }
 

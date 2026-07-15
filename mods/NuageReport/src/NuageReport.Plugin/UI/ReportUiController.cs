@@ -53,6 +53,7 @@ internal sealed class ReportUiController
     {
         _syncService = syncService ?? throw new ArgumentNullException(nameof(syncService));
         _liveReportProvider = liveReportProvider ?? throw new ArgumentNullException(nameof(liveReportProvider));
+        _syncService.RoomStateReset += HandleRoomStateReset;
     }
 
     public void Initialize()
@@ -160,6 +161,13 @@ internal sealed class ReportUiController
     {
         _latestLiveReport = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
         RefreshOpenTab(ReportUiTab.Live);
+    }
+
+    private void HandleRoomStateReset()
+    {
+        _latestFinalReport = null;
+        _latestLiveReport = null;
+        CloseOpenPage();
     }
 
     private bool HandleMenuKey(string source)

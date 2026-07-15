@@ -234,4 +234,38 @@ public sealed class RunRecorderTests
         Assert.Contains("\"existing\"", json);
         Assert.Contains("\"found\"", json);
     }
+
+    [Fact]
+    public void Summary_IsCachedForSnapshotLifetime()
+    {
+        RunRecorder recorder = new RunRecorder(new SystemClock());
+        recorder.StartRun("run-summary-cache", "level");
+        recorder.TryRecordValuableSpawned(new ValuableRef("valuable-1", "Vase", 100));
+
+        RunReport report = recorder.Snapshot();
+
+        Assert.Same(report.Summary, report.Summary);
+    }
+
+    [Fact]
+    public void Constructor_DefensivelyCopiesEventListBeforeCachingSummary()
+    {
+        List<RunEvent> events = new List<RunEvent>
+        {
+            new RunEvent(RunEventType.ValuableSpawned, DateTimeOffset.UtcNow, ConfidenceLevel.High)
+            {
+                Valuable = new ValuableRef("valuable-1", "Vase", 100)
+            }
+        };
+        RunReport report = new RunReport("run-defensive-copy", DateTimeOffset.UtcNow, null, events);
+
+        events.Add(new RunEvent(RunEventType.ValuableSpawned, DateTimeOffset.UtcNow, ConfidenceLevel.High)
+        {
+            Valuable = new ValuableRef("valuable-2", "Statue", 200)
+        });
+
+        Assert.Single(report.Events);
+        Assert.Equal(1, report.Summary.Global.ObjectsAtStart);
+        Assert.Equal(100, report.Summary.Global.ObjectsAtStartValue);
+    }
 }

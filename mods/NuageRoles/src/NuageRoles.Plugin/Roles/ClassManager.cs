@@ -17,10 +17,6 @@ namespace NuageRoles.Roles
 
         public ReaperManager rMan = null!;
 
-        public readonly Harmony harmonyPatcher = new Harmony("patches.NuageRolesPlugin.mod");
-
-        public static int stackKills;
-
         public static bool isTank;
 
         public static bool isScout;
@@ -174,8 +170,6 @@ namespace NuageRoles.Roles
             string text = SemiFunc.PlayerGetName(PlayerAvatar.instance);
             string key = SemiFunc.PlayerGetSteamID(PlayerAvatar.instance);
 
-            stackKills = 0;
-
             guiManager.isMage = false;
             isTank = false;
             setReaperStatus(PlayerController.instance.playerSteamID, isReaper: false);
@@ -215,8 +209,6 @@ namespace NuageRoles.Roles
             {
                 guiManager.showGUI = false;
             }
-
-            harmonyPatcher.PatchAll(typeof(PunManagerPatch));
 
             int requestedRoleId = roleId;
             roleId = NuageRolesPlugin.Settings.ResolveEnabledRoleIdOrRandom(roleId, rnd);
@@ -473,7 +465,6 @@ namespace NuageRoles.Roles
                         NuageRolesPlugin.Logger.LogInfo("Resetting Mana UI.");
                         NuageRolesPlugin.Logger.LogMessage((object)("Assigning role " + NuageRolesPlugin.Settings.CustomRoleNameReaper.Value + "."));
 
-                        harmonyPatcher.PatchAll(typeof(ReaperPatch));
                         setReaperStatus(PlayerController.instance.playerSteamID, isReaper: true);
 
                         float healthMultiplier = MinMultiplier(NuageRolesPlugin.Settings.ReaperHealthMultiplier.Value);

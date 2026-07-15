@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -92,8 +91,6 @@ public sealed class NuageReportPlugin : BaseUnityPlugin
             $"Reports path: {PluginPaths.ReportsDirectory}");
 
         CreatePollingRunner();
-        StartCoroutine(PollingLoop());
-        LogVerbose("Polling coroutine requested from Awake.");
     }
 
     private void CreatePollingRunner()
@@ -230,27 +227,6 @@ public sealed class NuageReportPlugin : BaseUnityPlugin
         LogVerbose("NuageReport OnApplicationQuit reached.");
     }
 
-    private void Update()
-    {
-        TickSurvivingSystems("Plugin.Update");
-    }
-
-    private void OnGUI()
-    {
-        Event current = Event.current;
-        if (!PluginConfig.Instance.IsModActive() ||
-            current == null ||
-            current.type != EventType.KeyDown)
-        {
-            return;
-        }
-
-        if (ReportUi != null && ReportUi.HandleKeyEvent(current.keyCode, "Plugin.OnGUI"))
-        {
-            current.Use();
-        }
-    }
-
     internal static void TickSurvivingSystems(string source, bool forcePoll = false)
     {
         PatchSafety.LogHookHit("NuageReport TickSurvivingSystems", source, 3);
@@ -261,6 +237,7 @@ public sealed class NuageReportPlugin : BaseUnityPlugin
             return;
         }
 
+        ReportSync?.RefreshRoomState();
         ReportUi?.Tick(source);
         EnsureReportSyncSubscribedIfSafe();
         RequestReportCatchupIfDue();
@@ -365,20 +342,6 @@ public sealed class NuageReportPlugin : BaseUnityPlugin
             PluginConfig.Instance.LiveReportSyncIntervalSeconds.Value,
             PluginConfig.LiveReportSyncIntervalMinimumSeconds,
             PluginConfig.LiveReportSyncIntervalMaximumSeconds);
-    }
-
-    private IEnumerator PollingLoop()
-    {
-        LogVerbose("NuageReport polling coroutine started.");
-        while (true)
-        {
-            TickSurvivingSystems("Plugin.PollingLoop", forcePoll: true);
-            float resumeAt = Time.unscaledTime + 0.5f;
-            while (Time.unscaledTime < resumeAt)
-            {
-                yield return null;
-            }
-        }
     }
 
     private static void HandleFinalReportReceived(ReportSnapshot snapshot)

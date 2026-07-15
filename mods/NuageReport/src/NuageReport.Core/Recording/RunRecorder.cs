@@ -447,7 +447,7 @@ public sealed class RunRecorder : IRunEventSink
             throw new InvalidOperationException("No active run is available.");
         }
 
-        return new RunReport(_activeRunId, _startedAt, _endedAt, _events.ToArray());
+        return new RunReport(_activeRunId, _startedAt, _endedAt, _events);
     }
 
     private void LockAttributionIfAvailable(string runtimeId, PlayerRef? player)

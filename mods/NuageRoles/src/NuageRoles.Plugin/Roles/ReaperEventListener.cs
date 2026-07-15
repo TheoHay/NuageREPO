@@ -11,6 +11,7 @@ namespace NuageRoles.Roles
     {
         private static bool _created;
         private static readonly HashSet<string> masterReapers = new HashSet<string>();
+        private static readonly HashSet<string> rejectedEventWarnings = new HashSet<string>();
 
         public static void Ensure()
         {
@@ -35,21 +36,21 @@ namespace NuageRoles.Roles
         public override void OnEnable() => PhotonNetwork.AddCallbackTarget(this);
         public override void OnDisable() => PhotonNetwork.RemoveCallbackTarget(this);
 
-        private static int GetNonNegativeInt(object[] data, int index, int fallback)
+        private static int GetClampedInt(object[] data, int index, int fallback, int maximum)
         {
             if (index >= data.Length || data[index] == null)
             {
-                return Mathf.Max(0, fallback);
+                return Mathf.Clamp(fallback, 0, maximum);
             }
 
             if (data[index] is int i)
             {
-                return Mathf.Max(0, i);
+                return Mathf.Clamp(i, 0, maximum);
             }
 
             if (data[index] is short s)
             {
-                return Mathf.Max(0, s);
+                return Mathf.Clamp(s, 0, maximum);
             }
 
             if (data[index] is byte b)
@@ -57,12 +58,21 @@ namespace NuageRoles.Roles
                 return b;
             }
 
-            return Mathf.Max(0, fallback);
+            return Mathf.Clamp(fallback, 0, maximum);
+        }
+
+        private static void WarnRejectedEventOnce(string eventType, int actorNumber, string detail)
+        {
+            if (rejectedEventWarnings.Add(eventType + ":" + actorNumber))
+            {
+                NuageRolesPlugin.Logger.LogWarning($"[RpEsLr] Rejected {eventType} from actor {actorNumber}: {detail}. Further matching warnings are suppressed for this room.");
+            }
         }
 
         public override void OnJoinedRoom()
         {
             lock (masterReapers) masterReapers.Clear();
+            rejectedEventWarnings.Clear();
 #if DEBUG
             NuageRolesPlugin.Logger.LogInfo("[RpEsLr] OnJoinedRoom: cleared master registry");
 #endif
@@ -71,6 +81,7 @@ namespace NuageRoles.Roles
         public override void OnLeftRoom()
         {
             lock (masterReapers) masterReapers.Clear();
+            rejectedEventWarnings.Clear();
 #if DEBUG
             NuageRolesPlugin.Logger.LogInfo("[RpEsLr] OnLeftRoom: cleared master registry");
 #endif
@@ -79,6 +90,7 @@ namespace NuageRoles.Roles
         public override void OnMasterClientSwitched(Player newMasterClient)
         {
             lock (masterReapers) masterReapers.Clear();
+            rejectedEventWarnings.Clear();
 #if DEBUG
             NuageRolesPlugin.Logger.LogInfo("[RpEsLr] OnMasterClientSwitched: cleared master registry (will repopulate by status events)");
 #endif
@@ -88,12 +100,20 @@ namespace NuageRoles.Roles
         {
             if (photonEvent.Code == ReaperEvents.EV_REAPER_STATUS_CHANGE)
             {
-                if (photonEvent.CustomData is not object[] data || data.Length < 2)
+                if (!PhotonNetwork.IsMasterClient ||
+                    photonEvent.CustomData is not object[] data ||
+                    data.Length < 2)
                     return;
 
                 string? steam = data[0] as string;
                 if (string.IsNullOrEmpty(steam))
                     return;
+
+                if (!PhotonAuthority.SenderOwnsSteamId(photonEvent.Sender, steam))
+                {
+                    WarnRejectedEventOnce("Reaper status", photonEvent.Sender, $"unowned steamID={steam}");
+                    return;
+                }
 
                 bool isReaper = false;
 
@@ -106,48 +126,18 @@ namespace NuageRoles.Roles
                 else
                     return;
 
-                if (PhotonNetwork.IsMasterClient)
-                {
-                    lock (masterReapers)
-                    {
-                        if (isReaper)
-                        {
-                            if (masterReapers.Add(steam))
-                                NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] Master: Registered reaper {steam}");
-                        }
-                        else
-                        {
-                            if (masterReapers.Remove(steam))
-                                NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] Master: Unregistered reaper {steam}");
-                        }
-                    }
-                }
-                return;
-            }
-
-            if (photonEvent.Code == ReaperEvents.EV_REQUEST_REAPER_BUFFS)
-            {
-                if (!PhotonNetwork.IsMasterClient) return;
-                string killer = string.Empty;
-
-                if (photonEvent.CustomData is object[] data && data.Length > 0)
-                    killer = data[0] as string ?? string.Empty;
-
-                string[] reapers;
                 lock (masterReapers)
                 {
-                    reapers = new string[masterReapers.Count];
-                    masterReapers.CopyTo(reapers);
-                }
-
-                NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] Master: received EV_REQUEST_REAPER_BUFFS for killer={killer} reapersCount={reapers.Length}");
-                if (reapers.Length > 0)
-                {
-                    ReaperEvents.RaiseApplyBuffs(killer, reapers);
-                }
-                else
-                {
-                    NuageRolesPlugin.Logger.LogInfo("[RpEsLr] Master: no reapers registered - nothing to broadcast");
+                    if (isReaper)
+                    {
+                        if (masterReapers.Add(steam))
+                            NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] Master: Registered reaper {steam}");
+                    }
+                    else
+                    {
+                        if (masterReapers.Remove(steam))
+                            NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] Master: Unregistered reaper {steam}");
+                    }
                 }
                 return;
             }
@@ -156,7 +146,9 @@ namespace NuageRoles.Roles
             {
                 try
                 {
-                    if (photonEvent.CustomData is not object[] data || data.Length < 2)
+                    if (!PhotonAuthority.IsMaster(photonEvent.Sender) ||
+                        photonEvent.CustomData is not object[] data ||
+                        data.Length < 2)
                         return;
 
                     string killer = data[0] as string ?? string.Empty;
@@ -167,9 +159,9 @@ namespace NuageRoles.Roles
                     else
                         return;
 
-                    int maxHealthBonus = GetNonNegativeInt(data, 2, NuageRolesPlugin.Settings.ReaperMaxHealthBonusPerKill.Value);
-                    int healAmountPerKill = GetNonNegativeInt(data, 3, NuageRolesPlugin.Settings.ReaperHealAmountPerKill.Value);
-                    int buffCooldownFrames = GetNonNegativeInt(data, 4, NuageRolesPlugin.Settings.ReaperBuffCooldownFrames.Value);
+                    int maxHealthBonus = GetClampedInt(data, 2, NuageRolesPlugin.Settings.ReaperMaxHealthBonusPerKill.Value, 1000);
+                    int healAmountPerKill = GetClampedInt(data, 3, NuageRolesPlugin.Settings.ReaperHealAmountPerKill.Value, 1000);
+                    int buffCooldownFrames = GetClampedInt(data, 4, NuageRolesPlugin.Settings.ReaperBuffCooldownFrames.Value, 10000);
 #if DEBUG
                     NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] giveReaperStatsRPC: received via event from killer={killer} reapersCount={reapers.Length}");
 #endif
@@ -188,34 +180,12 @@ namespace NuageRoles.Roles
                             continue;
                         }
 
-                        int health = (int)HarmonyLib.AccessTools.Field(typeof(PlayerHealth), "health").GetValue(avatar.playerHealth);
-                        if (health <= 0)
+                        if (!rm.TryApplyBuff(avatar, maxHealthBonus, healAmountPerKill, buffCooldownFrames))
                         {
-                            NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] giveReaperStatsRPC: avatar {rSteam} is dead (health={health}) - skipping");
                             continue;
                         }
-                        if (rm.enemyDeathTimer > 0)
-                        {
-                            NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] giveReaperStatsRPC: avatar {rSteam} in cooldown (enemyDeathTimer={rm.enemyDeathTimer}) - skipping");
-                            continue;
-                        }
-
-                        int maxBefore = (int)HarmonyLib.AccessTools.Field(typeof(PlayerHealth), "maxHealth").GetValue(avatar.playerHealth);
-                        int healthBefore = health;
-                        int maxAfter = maxBefore + maxHealthBonus;
-                        HarmonyLib.AccessTools.Field(typeof(PlayerHealth), "maxHealth").SetValue(avatar.playerHealth, maxAfter);
-
-                        int healAmount = Mathf.Min(healAmountPerKill, Mathf.Max(0, maxAfter - healthBefore));
-                        if (healAmount > 0)
-                        {
-                            avatar.playerHealth.Heal(healAmount);
-                        }
-
-                        rm.kills = 0;
-                        rm.enemyDeathTimer = buffCooldownFrames;
 #if DEBUG
-                        NuageRolesPlugin.Logger.LogInfo(
-                            $"[RpEsLr] giveReaperStatsRPC: Applied buff to {rSteam} (health {healthBefore} -> {(int)HarmonyLib.AccessTools.Field(typeof(PlayerHealth), "health").GetValue(avatar.playerHealth)}, max {maxBefore} -> {maxAfter})");
+                        NuageRolesPlugin.Logger.LogInfo($"[RpEsLr] Applied host-authoritative Reaper buff to {rSteam}.");
 #endif
                     }
                 }

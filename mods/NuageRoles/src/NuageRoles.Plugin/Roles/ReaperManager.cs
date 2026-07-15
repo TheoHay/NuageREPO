@@ -8,8 +8,8 @@ namespace NuageRoles.Roles
     public class ReaperManager : MonoBehaviourPun
     {
         public bool isReaper;
-        public int kills;
         public int enemyDeathTimer = 0;
+        private bool warnedRejectedStatusRpc;
 
         private void Start()
         {
@@ -32,8 +32,18 @@ namespace NuageRoles.Roles
         }
 
         [PunRPC]
-        public void setReaperStatusRPC(string steamID, bool isReaper)
+        public void setReaperStatusRPC(string steamID, bool isReaper, PhotonMessageInfo info)
         {
+            if (!PhotonAuthority.SenderOwnsSteamId(info.Sender, steamID))
+            {
+                if (!warnedRejectedStatusRpc)
+                {
+                    warnedRejectedStatusRpc = true;
+                    NuageRolesPlugin.Logger.LogWarning((object)$"[RpMr] Rejected setReaperStatusRPC from actor {info.Sender?.ActorNumber} for unowned steamID={steamID}. Further warnings are suppressed for this avatar.");
+                }
+                return;
+            }
+
             if (RunManager.instance == null || RunManager.instance.levelCurrent == null)
             {
                 NuageRolesPlugin.Logger.LogWarning((object)$"[RpMr] setReaperStatusRPC: RunManager/level null - ignoring for {steamID}");
@@ -72,42 +82,35 @@ namespace NuageRoles.Roles
             }
         }
 
-        public void OnEnemyKilled(PlayerAvatar killerAvatar)
+        internal bool TryApplyBuff(PlayerAvatar avatar, int maxHealthBonus, int healAmountPerKill, int cooldownFrames)
         {
-            if (killerAvatar == null) return;
-            string killerSteam = killerAvatar.steamID;
-
-            if (PhotonNetwork.IsMasterClient)
+            if (avatar == null || avatar.playerHealth == null || enemyDeathTimer > 0)
             {
-                var reapers = ReaperEventListener.GetMasterReapers();
-                NuageRolesPlugin.Logger.LogInfo((object)$"[RpMr] Master local kill: broadcasting buffs for {reapers.Length} reapers (killer={killerSteam})");
-                if (reapers.Length > 0)
-                    ReaperEvents.RaiseApplyBuffs(killerSteam, reapers);
-                return;
+                return false;
             }
 
-            ReaperEvents.RaiseRequestApplyBuffs(killerSteam);
-#if DEBUG
-            NuageRolesPlugin.Logger.LogInfo((object)$"[RpMr] Client requested master to apply buffs for killer={killerSteam}");
-#endif
-        }
-
-        internal void ApplyReaperStats(PlayerAvatar avatar)
-        {
-            if (avatar == null) return;
             int health = (int)AccessTools.Field(typeof(PlayerHealth), "health").GetValue(avatar.playerHealth);
+            if (health <= 0)
+            {
+                return false;
+            }
+
             int maxHealthBefore = (int)AccessTools.Field(typeof(PlayerHealth), "maxHealth").GetValue(avatar.playerHealth);
-            int maxHealth = maxHealthBefore + Mathf.Max(0, NuageRolesPlugin.Settings.ReaperMaxHealthBonusPerKill.Value);
+            long increasedMaxHealth = (long)maxHealthBefore + Mathf.Max(0, maxHealthBonus);
+            int maxHealth = (int)System.Math.Min(int.MaxValue, increasedMaxHealth);
             AccessTools.Field(typeof(PlayerHealth), "maxHealth").SetValue(avatar.playerHealth, maxHealth);
 
-            int healAmount = Mathf.Min(Mathf.Max(0, NuageRolesPlugin.Settings.ReaperHealAmountPerKill.Value), Mathf.Max(0, maxHealth - health));
+            int healAmount = Mathf.Min(Mathf.Max(0, healAmountPerKill), Mathf.Max(0, maxHealth - health));
             if (healAmount > 0)
             {
                 avatar.playerHealth.Heal(healAmount);
             }
+
+            enemyDeathTimer = Mathf.Max(0, cooldownFrames);
 #if DEBUG
-            NuageRolesPlugin.Logger.LogInfo((object)$"[RpMr] ApplyReaperStats: applied local buff to {avatar.steamID} (health {health} -> {(int)AccessTools.Field(typeof(PlayerHealth), "health").GetValue(avatar.playerHealth)}, max {maxHealthBefore} -> {maxHealth})");
+            NuageRolesPlugin.Logger.LogInfo((object)$"[RpMr] Applied Reaper buff to {avatar.steamID} (health {health} -> {(int)AccessTools.Field(typeof(PlayerHealth), "health").GetValue(avatar.playerHealth)}, max {maxHealthBefore} -> {maxHealth})");
 #endif
+            return true;
         }
 
         private void Update()

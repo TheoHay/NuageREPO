@@ -34,13 +34,6 @@ internal static class InputManagerPatches
         return false;
     }
 
-    [HarmonyPatch(typeof(InputManager), "FixedUpdate")]
-    [HarmonyPostfix]
-    private static void FixedUpdatePostfix()
-    {
-        PatchSafety.Run("InputManager.FixedUpdate", () => NuageReportPlugin.TickSurvivingSystems("InputManager.FixedUpdate"));
-    }
-
     private static bool MenuActionWasPressedThisFrame(InputManager inputManager)
     {
         if (inputManager == null)

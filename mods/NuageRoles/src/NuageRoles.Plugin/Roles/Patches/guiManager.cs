@@ -77,6 +77,27 @@ namespace NuageRoles.Roles.Patches
 
         private int passiveTankRegenTicker = 0;
 
+        private GUIStyle? roleStyle;
+        private GUIStyle? roleOutlineStyle;
+        private GUIStyle? descriptionStyle;
+        private GUIStyle? descriptionOutlineStyle;
+        private GUIStyle? manaFullStyle;
+        private GUIStyle? manaEmptyStyle;
+        private GUIStyle? manaUsageStyle;
+        private GUIStyle? manaUsageOutlineStyle;
+        private GUIStyle? spellHeaderStyle;
+        private GUIStyle? spellBodyStyle;
+        private GUIStyle? spellHeaderOutlineStyle;
+        private GUIStyle? spellBodyOutlineStyle;
+        private GUIStyle? spellHeaderColorStyle;
+        private GUIStyle? spellBodyColorStyle;
+        private readonly GUIContent roleContent = new GUIContent();
+        private readonly GUIContent descriptionContent = new GUIContent();
+        private readonly GUIContent manaUsageContent = new GUIContent();
+        private readonly GUIContent spellHeaderContent = new GUIContent("SPELLS");
+        private readonly GUIContent spellBodyContent = new GUIContent();
+        private int spellBodySignature = int.MinValue;
+
         public static int GetMageMaxMana()
         {
             return Mathf.Clamp(NuageRolesPlugin.Settings.MageMaxMana.Value, 3, 12);
@@ -250,6 +271,140 @@ namespace NuageRoles.Roles.Patches
             }
         }
 
+        private void EnsureCachedGuiStyles()
+        {
+            if (roleStyle == null)
+            {
+                roleStyle = new GUIStyle
+                {
+                    fontSize = 60,
+                    fontStyle = FontStyle.Bold,
+                    richText = true,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                roleOutlineStyle = new GUIStyle(roleStyle);
+                roleOutlineStyle.normal.textColor = Color.black;
+
+                descriptionStyle = new GUIStyle
+                {
+                    fontSize = 40,
+                    fontStyle = FontStyle.Bold,
+                    richText = true,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                descriptionOutlineStyle = new GUIStyle(descriptionStyle);
+                descriptionOutlineStyle.normal.textColor = Color.black;
+
+                manaFullStyle = new GUIStyle { alignment = TextAnchor.UpperCenter };
+                manaEmptyStyle = new GUIStyle { alignment = TextAnchor.UpperCenter };
+
+                manaUsageStyle = new GUIStyle
+                {
+                    fontSize = 20,
+                    fontStyle = FontStyle.Bold,
+                    richText = true,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                manaUsageStyle.normal.textColor = new Color(0f, 0.384f, 1f);
+                manaUsageOutlineStyle = new GUIStyle(manaUsageStyle);
+                manaUsageOutlineStyle.normal.textColor = Color.black;
+
+                spellHeaderStyle = new GUIStyle
+                {
+                    richText = true,
+                    wordWrap = true,
+                    alignment = TextAnchor.MiddleCenter,
+                    fontStyle = FontStyle.Bold
+                };
+                spellBodyStyle = new GUIStyle(spellHeaderStyle) { wordWrap = true };
+                spellHeaderOutlineStyle = new GUIStyle(spellHeaderStyle);
+                spellHeaderOutlineStyle.normal.textColor = Color.black;
+                spellBodyOutlineStyle = new GUIStyle(spellBodyStyle);
+                spellBodyOutlineStyle.normal.textColor = Color.black;
+                spellHeaderColorStyle = new GUIStyle(spellHeaderStyle);
+                spellHeaderColorStyle.normal.textColor = new Color(0f, 0.384f, 1f);
+                spellBodyColorStyle = new GUIStyle(spellBodyStyle);
+                spellBodyColorStyle.normal.textColor = new Color(0f, 0.384f, 1f);
+            }
+
+            roleStyle!.font = customFont;
+            roleOutlineStyle!.font = customFont;
+            descriptionStyle!.font = customFont;
+            descriptionOutlineStyle!.font = customFont;
+            manaFullStyle!.font = customFont;
+            manaFullStyle.normal.background = manaTexture;
+            manaEmptyStyle!.font = customFont;
+            manaEmptyStyle.normal.background = _backgroundTexture;
+            manaUsageStyle!.font = customFont;
+            manaUsageOutlineStyle!.font = customFont;
+            spellHeaderStyle!.font = customFont;
+            spellBodyStyle!.font = customFont;
+            spellHeaderOutlineStyle!.font = customFont;
+            spellBodyOutlineStyle!.font = customFont;
+            spellHeaderColorStyle!.font = customFont;
+            spellBodyColorStyle!.font = customFont;
+        }
+
+        private GUIContent GetSpellBodyContent()
+        {
+            int signature = 17;
+            signature = signature * 31 + (int)NuageRolesPlugin.Settings.HealKey.Value;
+            signature = signature * 31 + (int)NuageRolesPlugin.Settings.StaminaKey.Value;
+            signature = signature * 31 + (int)NuageRolesPlugin.Settings.SpeedKey.Value;
+            signature = signature * 31 + (int)NuageRolesPlugin.Settings.OverchargeKey.Value;
+            signature = signature * 31 + (int)NuageRolesPlugin.Settings.JumpKey.Value;
+            signature = signature * 31 + NuageRolesPlugin.Settings.MageHealAmount.Value;
+            signature = signature * 31 + NuageRolesPlugin.Settings.MageSpeedMultiplier.Value.GetHashCode();
+            signature = signature * 31 + NuageRolesPlugin.Settings.MageOverchargeMultiplier.Value.GetHashCode();
+            signature = signature * 31 + NuageRolesPlugin.Settings.MageSpeedBoostDurationSeconds.Value;
+            signature = signature * 31 + NuageRolesPlugin.Settings.MageJumpBoostDurationSeconds.Value;
+            signature = signature * 31 + NuageRolesPlugin.Settings.MageOverchargeDurationSeconds.Value;
+            if (signature == spellBodySignature)
+            {
+                return spellBodyContent;
+            }
+
+            spellBodySignature = signature;
+            spellBodyContent.text =
+                "[" + NuageRolesPlugin.Settings.HealKey.Value + "] Heal yourself for " + GetMageHealAmount() + " health (1 Mana)\n"
+                + "[" + NuageRolesPlugin.Settings.StaminaKey.Value + "] Regenerate your stamina to full (3 Mana)\n"
+                + "[" + NuageRolesPlugin.Settings.SpeedKey.Value + "] Become faster for " + GetMageSpeedBoostDurationSeconds().ToString("0.#") + " seconds (2 Mana)\n"
+                + "[" + NuageRolesPlugin.Settings.OverchargeKey.Value + "] Boost spells by x" + GetMageOverchargeMultiplier().ToString("0.#") + " for " + GetMageOverchargeDurationSeconds().ToString("0.#") + " seconds (3 Mana)\n"
+                + "[" + NuageRolesPlugin.Settings.JumpKey.Value + "] Jump higher for " + GetMageJumpBoostDurationSeconds().ToString("0.#") + " seconds (2 Mana)";
+            return spellBodyContent;
+        }
+
+        private static int GetFittingFontSize(GUIContent content, GUIStyle style, float width, int maxSize, int minSize, float maxAllowedHeight)
+        {
+            for (int size = maxSize; size >= minSize; size--)
+            {
+                style.fontSize = size;
+                if (style.CalcHeight(content, width) <= maxAllowedHeight)
+                {
+                    return size;
+                }
+            }
+
+            return minSize;
+        }
+
+        private static void DrawOutlinedLabel(Rect rect, GUIContent content, GUIStyle style, float offset, bool includeDiagonals)
+        {
+            GUI.Label(new Rect(rect.x - offset, rect.y, rect.width, rect.height), content, style);
+            GUI.Label(new Rect(rect.x + offset, rect.y, rect.width, rect.height), content, style);
+            GUI.Label(new Rect(rect.x, rect.y - offset, rect.width, rect.height), content, style);
+            GUI.Label(new Rect(rect.x, rect.y + offset, rect.width, rect.height), content, style);
+            if (!includeDiagonals)
+            {
+                return;
+            }
+
+            GUI.Label(new Rect(rect.x - offset, rect.y - offset, rect.width, rect.height), content, style);
+            GUI.Label(new Rect(rect.x - offset, rect.y + offset, rect.width, rect.height), content, style);
+            GUI.Label(new Rect(rect.x + offset, rect.y - offset, rect.width, rect.height), content, style);
+            GUI.Label(new Rect(rect.x + offset, rect.y + offset, rect.width, rect.height), content, style);
+        }
+
         private void OnGUI()
         {
             float num = Screen.width / 2 - 100;
@@ -259,92 +414,39 @@ namespace NuageRoles.Roles.Patches
                 loadFont();
                 fontLoaded = true;
             }
+            EnsureCachedGuiStyles();
             if (SemiFunc.RunIsLevel() && !SemiFunc.RunIsShop() && showGUI)
             {
-                GUIStyle val = new GUIStyle();
-                val.fontSize = 60;
-                val.fontStyle = (FontStyle)1;
-                val.richText = true;
-                val.normal.textColor = color;
-                val.alignment = (TextAnchor)4;
-                val.font = customFont;
-                GUIStyle val2 = new GUIStyle(val);
-                val2.normal.textColor = Color.black;
-                val2.alignment = (TextAnchor)4;
-                val2.font = customFont;
+                roleStyle!.normal.textColor = color;
+                roleContent.text = text;
                 float num3 = 2f;
-                GUI.Label(new Rect(num - num3, num2, 200f, 50f), this.text, val2);
-                GUI.Label(new Rect(num + num3, num2, 200f, 50f), this.text, val2);
-                GUI.Label(new Rect(num, num2 - num3, 200f, 50f), this.text, val2);
-                GUI.Label(new Rect(num, num2 + num3, 200f, 50f), this.text, val2);
-                GUI.Label(new Rect(num - num3, num2 - num3, 200f, 50f), this.text, val2);
-                GUI.Label(new Rect(num - num3, num2 + num3, 200f, 50f), this.text, val2);
-                GUI.Label(new Rect(num + num3, num2 - num3, 200f, 50f), this.text, val2);
-                GUI.Label(new Rect(num + num3, num2 + num3, 200f, 50f), this.text, val2);
-                GUI.Label(new Rect(num, num2, 200f, 50f), this.text, val);
+                Rect roleRect = new Rect(num, num2, 200f, 50f);
+                DrawOutlinedLabel(roleRect, roleContent, roleOutlineStyle!, num3, includeDiagonals: true);
+                GUI.Label(roleRect, roleContent, roleStyle);
 
                 float num4 = Screen.width / 2 - 100;
                 float num5 = Screen.height / 2 + 40;
-                GUIStyle val3 = new GUIStyle();
-                val3.fontSize = 40;
-                val3.fontStyle = (FontStyle)1;
-                val3.richText = true;
-                val3.normal.textColor = color;
-                val3.alignment = (TextAnchor)4;
-                val3.font = customFont;
-                GUIStyle val4 = new GUIStyle(val3);
-                val4.normal.textColor = Color.black;
-                val4.alignment = (TextAnchor)4;
-                val4.font = customFont;
+                descriptionStyle!.normal.textColor = color;
+                descriptionContent.text = descText;
                 float num6 = 2f;
-                GUI.Label(new Rect(num4 - num6, num5, 200f, 50f), descText, val4);
-                GUI.Label(new Rect(num4 + num6, num5, 200f, 50f), descText, val4);
-                GUI.Label(new Rect(num4, num5 - num6, 200f, 50f), descText, val4);
-                GUI.Label(new Rect(num4, num5 + num6, 200f, 50f), descText, val4);
-                GUI.Label(new Rect(num4 - num6, num5 - num6, 200f, 50f), descText, val4);
-                GUI.Label(new Rect(num4 - num6, num5 + num6, 200f, 50f), descText, val4);
-                GUI.Label(new Rect(num4 + num6, num5 - num6, 200f, 50f), descText, val4);
-                GUI.Label(new Rect(num4 + num6, num5 + num6, 200f, 50f), descText, val4);
-                GUI.Label(new Rect(num4, num5, 200f, 50f), descText, val3);
+                Rect descriptionRect = new Rect(num4, num5, 200f, 50f);
+                DrawOutlinedLabel(descriptionRect, descriptionContent, descriptionOutlineStyle!, num6, includeDiagonals: true);
+                GUI.Label(descriptionRect, descriptionContent, descriptionStyle);
             }
             PlayerHealth? localPlayerHealth = GetLocalPlayerHealth();
             if (!isMage || !SemiFunc.RunIsLevel() || SemiFunc.RunIsShop() || IsUnityNull(localPlayerHealth) || localPlayerHealth!.health <= 0)
             {
                 return;
             }
-            GUIStyle val5 = new GUIStyle();
-            val5.alignment = (TextAnchor)1;
-            val5.normal.background = manaTexture;
-            val5.font = customFont;
-            GUIStyle val6 = new GUIStyle();
-            val6.alignment = (TextAnchor)1;
-            val6.normal.background = _backgroundTexture;
-            val6.font = customFont;
             if (showManaUsage && SemiFunc.RunIsLevel() && !SemiFunc.RunIsShop() && isMage)
             {
                 int num7 = Screen.width / 2 - 100;
                 int num8 = Screen.height - 125;
-                GUIStyle val7 = new GUIStyle();
-                val7.fontSize = 20;
-                val7.fontStyle = (FontStyle)1;
-                val7.richText = true;
-                val7.normal.textColor = new Color(0f, 0.384f, 1f);
-                val7.alignment = (TextAnchor)4;
-                val7.font = customFont;
-                GUIStyle val8 = new GUIStyle(val7);
-                val8.normal.textColor = Color.black;
-                val8.alignment = (TextAnchor)4;
-                val8.font = customFont;
+                manaUsageContent.text = manaUsageText;
                 float num9 = 1.5f;
-                GUI.Label(new Rect((float)num7 - num9, (float)num8, 200f, 50f), manaUsageText, val8);
-                GUI.Label(new Rect((float)num7 + num9, (float)num8, 200f, 50f), manaUsageText, val8);
-                GUI.Label(new Rect((float)num7, (float)num8 - num9, 200f, 50f), manaUsageText, val8);
-                GUI.Label(new Rect((float)num7, (float)num8 + num9, 200f, 50f), manaUsageText, val8);
-                GUI.Label(new Rect((float)num7 - num9, (float)num8 - num9, 200f, 50f), manaUsageText, val8);
-                GUI.Label(new Rect((float)num7 - num9, (float)num8 + num9, 200f, 50f), manaUsageText, val8);
-                GUI.Label(new Rect((float)num7 + num9, (float)num8 - num9, 200f, 50f), manaUsageText, val8);
-                GUI.Label(new Rect((float)num7 + num9, (float)num8 + num9, 200f, 50f), manaUsageText, val8);
-                GUI.Label(new Rect((float)num7, (float)num8, 200f, 50f), manaUsageText, val7);
+                Rect manaUsageRect = new Rect(num7, num8, 200f, 50f);
+                DrawOutlinedLabel(manaUsageRect, manaUsageContent, manaUsageOutlineStyle!, num9, includeDiagonals: true);
+                GUI.Label(manaUsageRect, manaUsageContent, manaUsageStyle!);
             }
             if (SemiFunc.RunIsLevel() && !SemiFunc.RunIsShop() && isMage && NuageRolesPlugin.Settings.MageTopManaTop)
             {
@@ -358,23 +460,16 @@ namespace NuageRoles.Roles.Patches
                 for (int i = 0; i < maxMana; i++)
                 {
                     Rect manaRect = new Rect(startX + i * boxSize, 50f, boxSize, boxSize);
-                    GUI.Box(manaRect, GUIContent.none, val6);
+                    GUI.Box(manaRect, GUIContent.none, manaEmptyStyle!);
                     if (aviableMana >= i + 1)
                     {
-                        GUI.Box(manaRect, GUIContent.none, val5);
+                        GUI.Box(manaRect, GUIContent.none, manaFullStyle!);
                     }
                 }
             }
             if (showSpells && SemiFunc.RunIsLevel() && !SemiFunc.RunIsShop())
             {
-                // tighter body (single newlines, no extra blank lines)
-                string headerText = "SPELLS";
-                string bodyText =
-                    "[" + NuageRolesPlugin.Settings.HealKey.Value.ToString() + "] Heal yourself for " + GetMageHealAmount() + " health (1 Mana)\n"
-                    + "[" + NuageRolesPlugin.Settings.StaminaKey.Value.ToString() + "] Regenerate your stamina to full (3 Mana)\n"
-                    + "[" + NuageRolesPlugin.Settings.SpeedKey.Value.ToString() + "] Become faster for " + GetMageSpeedBoostDurationSeconds().ToString("0.#") + " seconds (2 Mana)\n"
-                    + "[" + NuageRolesPlugin.Settings.OverchargeKey.Value.ToString() + "] Boost spells by x" + GetMageOverchargeMultiplier().ToString("0.#") + " for " + GetMageOverchargeDurationSeconds().ToString("0.#") + " seconds (3 Mana)\n"
-                    + "[" + NuageRolesPlugin.Settings.JumpKey.Value.ToString() + "] Jump higher for " + GetMageJumpBoostDurationSeconds().ToString("0.#") + " seconds (2 Mana)";
+                GUIContent bodyContent = GetSpellBodyContent();
 
                 // center anchors
                 float centerX = Screen.width * 0.5f;
@@ -382,35 +477,6 @@ namespace NuageRoles.Roles.Patches
 
                 // width available to wrap the body
                 float areaWidth = Mathf.Clamp(Screen.width * 0.6f, 260f, 1200f);
-
-                // base styles
-                GUIStyle headerStyle = new GUIStyle();
-                headerStyle.richText = true;
-                headerStyle.wordWrap = true;
-                headerStyle.alignment = TextAnchor.MiddleCenter;
-                headerStyle.font = customFont;
-                headerStyle.fontStyle = FontStyle.Bold;
-
-                GUIStyle bodyStyle = new GUIStyle(headerStyle); // share common settings
-                bodyStyle.wordWrap = true;
-
-                GUIStyle outlineHeader = new GUIStyle(headerStyle);
-                outlineHeader.normal.textColor = Color.black;
-                GUIStyle outlineBody = new GUIStyle(bodyStyle);
-                outlineBody.normal.textColor = Color.black;
-
-                // helper to find font size that keeps rendered height below a limit
-                int GetFittingFontSize(string s, GUIStyle style, float width, int maxSize, int minSize, float maxAllowedHeight)
-                {
-                    for (int size = maxSize; size >= minSize; size--)
-                    {
-                        style.fontSize = size;
-                        float needed = style.CalcHeight(new GUIContent(s), width);
-                        if (needed <= maxAllowedHeight)
-                            return size;
-                    }
-                    return minSize;
-                }
 
                 // dynamic max font based on screen size (keeps scaling on very large screens)
                 int maxHeader = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.09f), 24, 120); // ~9% of height
@@ -423,25 +489,27 @@ namespace NuageRoles.Roles.Patches
 
                 // find header size then body size. We allow header to be big; body must fit in remaining space
                 // First pick header size that fits (but header can be up to maxHeader)
-                int headerSize = GetFittingFontSize(headerText, headerStyle, areaWidth, maxHeader, minHeader, maxAllowedLabelHeight);
+                int headerSize = GetFittingFontSize(spellHeaderContent, spellHeaderStyle!, areaWidth, maxHeader, minHeader, maxAllowedLabelHeight);
                 headerSize = Mathf.Max(minHeader, headerSize + 4); // keep your +4 bump
-                headerStyle.fontSize = headerSize;
-                outlineHeader.fontSize = headerSize;
+                spellHeaderStyle!.fontSize = headerSize;
+                spellHeaderOutlineStyle!.fontSize = headerSize;
+                spellHeaderColorStyle!.fontSize = headerSize;
 
                 // compute header rendered height
-                float headerHeight = headerStyle.CalcHeight(new GUIContent(headerText), areaWidth);
+                float headerHeight = spellHeaderStyle.CalcHeight(spellHeaderContent, areaWidth);
 
                 // Remaining vertical space for body (allow some margin)
                 float remainingForBody = Mathf.Max(60f, Screen.height - headerHeight - 80f);
 
                 // pick body size to fit inside remaining space
-                int bodySize = GetFittingFontSize(bodyText, bodyStyle, areaWidth, maxBody, minBody, remainingForBody);
+                int bodySize = GetFittingFontSize(bodyContent, spellBodyStyle!, areaWidth, maxBody, minBody, remainingForBody);
                 bodySize = Mathf.Max(minBody, bodySize + 4); // same +4 bump
-                bodyStyle.fontSize = bodySize;
-                outlineBody.fontSize = bodySize;
+                spellBodyStyle!.fontSize = bodySize;
+                spellBodyOutlineStyle!.fontSize = bodySize;
+                spellBodyColorStyle!.fontSize = bodySize;
 
                 // compute body rendered height
-                float bodyHeight = bodyStyle.CalcHeight(new GUIContent(bodyText), areaWidth);
+                float bodyHeight = spellBodyStyle.CalcHeight(bodyContent, areaWidth);
 
                 // small gap between header and body. keep it proportional and small so spacing isn't huge
                 float gap = Mathf.Clamp(Mathf.RoundToInt(headerSize * 0.25f), 4, 14);
@@ -454,27 +522,11 @@ namespace NuageRoles.Roles.Patches
                 Rect headerRect = new Rect(blockRect.x, blockRect.y, blockRect.width, headerHeight);
                 Rect bodyRect = new Rect(blockRect.x, blockRect.y + headerHeight + gap, blockRect.width, bodyHeight);
 
-                // draw outline / shadow for header and body (offset in 8 directions)
                 float offset = Mathf.Clamp(Screen.height * 0.0025f, 1f, 3f); // scale shadow a bit with resolution
-                                                                             // header outline
-                GUI.Label(new Rect(headerRect.x - offset, headerRect.y, headerRect.width, headerRect.height), headerText, outlineHeader);
-                GUI.Label(new Rect(headerRect.x + offset, headerRect.y, headerRect.width, headerRect.height), headerText, outlineHeader);
-                GUI.Label(new Rect(headerRect.x, headerRect.y - offset, headerRect.width, headerRect.height), headerText, outlineHeader);
-                GUI.Label(new Rect(headerRect.x, headerRect.y + offset, headerRect.width, headerRect.height), headerText, outlineHeader);
-                // body outline (do same offsets)
-                GUI.Label(new Rect(bodyRect.x - offset, bodyRect.y, bodyRect.width, bodyRect.height), bodyText, outlineBody);
-                GUI.Label(new Rect(bodyRect.x + offset, bodyRect.y, bodyRect.width, bodyRect.height), bodyText, outlineBody);
-                GUI.Label(new Rect(bodyRect.x, bodyRect.y - offset, bodyRect.width, bodyRect.height), bodyText, outlineBody);
-                GUI.Label(new Rect(bodyRect.x, bodyRect.y + offset, bodyRect.width, bodyRect.height), bodyText, outlineBody);
-
-                // main colored labels
-                GUIStyle headerColor = new GUIStyle(headerStyle);
-                headerColor.normal.textColor = new Color(0f, 0.384f, 1f);
-                GUIStyle bodyColor = new GUIStyle(bodyStyle);
-                bodyColor.normal.textColor = new Color(0f, 0.384f, 1f);
-
-                GUI.Label(headerRect, headerText, headerColor);
-                GUI.Label(bodyRect, bodyText, bodyColor);
+                DrawOutlinedLabel(headerRect, spellHeaderContent, spellHeaderOutlineStyle, offset, includeDiagonals: false);
+                DrawOutlinedLabel(bodyRect, bodyContent, spellBodyOutlineStyle, offset, includeDiagonals: false);
+                GUI.Label(headerRect, spellHeaderContent, spellHeaderColorStyle);
+                GUI.Label(bodyRect, bodyContent, spellBodyColorStyle);
             }
         }
 
